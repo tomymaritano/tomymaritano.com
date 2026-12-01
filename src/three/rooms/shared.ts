@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Room } from '@/routes';
-import { clamp01, easeOutBack, keycap, legend, INK, PAPER } from '../kit';
+import { clamp01, easeOutBack, keycap, keyPrint, INK, PAPER } from '../kit';
 
 /** What a room can ask of the experience that hosts it. */
 export interface RoomContext {
@@ -8,7 +8,7 @@ export interface RoomContext {
   leave(): void;
   /** Straight into another room. */
   open(route: Room): void;
-  /** Make every mesh in `obj` respond to clicks; hovering lifts it if it is a room child marked `hoverLift`. */
+  /** Make every mesh in `obj` respond to clicks as one target. */
   onClick(obj: THREE.Object3D, fn: () => void): void;
 }
 
@@ -24,6 +24,13 @@ export interface RoomView {
   /** Restart the build-in animation. */
   enter(time: number): void;
   update(time: number, dt: number, scroll: number, hovered: THREE.Object3D | null, reduceMotion: boolean): void;
+}
+
+/** Adds `o` to the room at (x, y, z) and returns it. */
+export function place<T extends THREE.Object3D>(room: THREE.Group, o: T, x: number, y: number, z = 0): T {
+  o.position.set(x, y, z);
+  room.add(o);
+  return o;
 }
 
 /** Per-object motion, set on a room's direct children through userData. */
@@ -67,7 +74,7 @@ export function finishRoom(group: THREE.Group, o: { bg: string; accent: string; 
 
 /** Glyphs drifting in the background of a room. */
 export function addFloaters(group: THREE.Group, glyph: string, color: string, count: number, area: { width: number; top: number; height: number }) {
-  const map = legend({ glyph, ink: color, size: 150 });
+  const map = keyPrint({ glyph, ink: color, size: 150 });
   for (let i = 0; i < count; i++) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: 0.3 + Math.random() * 0.35, depthWrite: false }));
     const size = 0.4 + Math.random() * 1.1;
@@ -80,7 +87,7 @@ export function addFloaters(group: THREE.Group, glyph: string, color: string, co
 /** A wide keycap you press to act; it faces the camera. */
 export function actionKey(ctx: RoomContext, o: { label: string; color: string; ink: string; width?: number }, onPress: () => void) {
   const width = o.width ?? 6;
-  const key = keycap({ width, depth: 1.3, height: 0.5, color: o.color, print: legend({ glyph: o.label, ink: o.ink, size: width < 4 ? 64 : 96, width }) });
+  const key = keycap({ width, depth: 1.3, height: 0.5, color: o.color, print: keyPrint({ glyph: o.label, ink: o.ink, size: width < 4 ? 64 : 96, width }) });
   key.rotation.x = 1.2;
   ctx.onClick(key, onPress);
   return key;

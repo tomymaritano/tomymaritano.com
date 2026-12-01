@@ -102,16 +102,16 @@ export function text3d(str: string, o: { size?: number; depth?: number; color?: 
   return mesh as THREE.Mesh<TextGeometry, THREE.MeshStandardMaterial> & { userData: { width: number } };
 }
 
-const legendCache = new Map<string, THREE.CanvasTexture>();
+const printCache = new Map<string, THREE.CanvasTexture>();
 
 /**
  * The print on top of a keycap. A `glyph` legend is big and centered (with an
  * optional `sub` line and `corner` letter); a `text` legend sits top-left like
  * a regular key.
  */
-export function legend(o: { ink: string; glyph?: string; text?: string; sub?: string; corner?: string; size?: number; width?: number }): THREE.CanvasTexture {
+export function keyPrint(o: { ink: string; glyph?: string; text?: string; sub?: string; corner?: string; size?: number; width?: number }): THREE.CanvasTexture {
   const key = JSON.stringify(o);
-  const cached = legendCache.get(key);
+  const cached = printCache.get(key);
   if (cached) return cached;
   const c = document.createElement('canvas');
   const w = Math.round(256 * (o.width ?? 1));
@@ -131,7 +131,7 @@ export function legend(o: { ink: string; glyph?: string; text?: string; sub?: st
     g.fillText(o.text, 34, 58);
   }
   const t = canvasTexture(c);
-  legendCache.set(key, t);
+  printCache.set(key, t);
   return t;
 }
 

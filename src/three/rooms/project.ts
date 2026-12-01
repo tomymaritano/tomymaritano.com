@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { isDarkBrand, STAR_STEPS, type Project } from '@/content/projects';
-import { canvasTexture, card, keycap, legend, roundRect, text3d, textPlane, wrapLines } from '../kit';
+import { brandInk, isDarkBrand, STAR_STEPS, type Project } from '@/content/projects';
+import { canvasTexture, card, keycap, keyPrint, roundRect, text3d, textPlane, wrapLines } from '../kit';
 import { addPiece } from './pieces';
-import { addExits, addFloaters, finishRoom, withMotion, type RoomContext, type RoomView } from './shared';
+import { addExits, addFloaters, finishRoom, place, withMotion, type RoomContext, type RoomView } from './shared';
 
 /**
  * A project's room. Everything in it wears the project's brand: hero with a
@@ -78,10 +78,10 @@ function device(p: Project) {
 
 export function buildProjectRoom(p: Project, ctx: RoomContext): RoomView {
   const dark = isDarkBrand(p);
-  const ink = dark ? '#FFFFFF' : p.brand.fg;
+  const ink = brandInk(p);
   const muted = dark ? 'rgba(255,255,255,0.62)' : 'rgba(0,0,0,0.58)';
   const room = new THREE.Group();
-  const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z = 0) => { o.position.set(x, y, z); room.add(o); return o; };
+  const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z = 0) => place(room, o, x, y, z);
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: dark ? 0.5 : 0.18 }));
   ground.rotation.x = -Math.PI / 2;
@@ -100,7 +100,7 @@ export function buildProjectRoom(p: Project, ctx: RoomContext): RoomView {
   at(textPlane(`Everything in this room wears ${p.name}'s brand, not mine.`, { width: 8, px: 24, color: muted }), -9.5, -1.9);
   at(textPlane('SCROLL ↓  THE CASE STUDY', { width: 6, px: 24, color: p.brand.color, weight: 700, letterSpacing: 3 }), -9.5, -3.2);
   room.add(device(p));
-  const cap = keycap({ width: 2.6, depth: 2.6, height: 1.1, color: p.brand.color, print: legend({ glyph: p.glyph, corner: p.key, ink, size: 140 }) });
+  const cap = keycap({ width: 2.6, depth: 2.6, height: 1.1, color: p.brand.color, print: keyPrint({ glyph: p.glyph, corner: p.key, ink, size: 140 }) });
   cap.rotation.set(0.7, -0.4, 0.15);
   cap.scale.setScalar(0.8);
   at(withMotion(cap, { spin: true }), -0.4, -3.9, -1.2);

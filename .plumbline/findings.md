@@ -55,3 +55,58 @@ Design findings for tomymaritano.com, kept by Plumbline reviews (`red-flags`, `d
 - status: accepted
 - first seen: 2026-11-26
 - reason: camera transitions, input and routing share the `busy`/`pending` state; splitting them would create conjoined modules. The interface stays three calls (`go`, `setInteractive`, `dispose`)
+
+## dive-hold-conjoined
+- flag: 3 Conjoined Methods
+- where: camera tween `hold` in `three/experience.ts`, `press` in `three/keyboard.ts`
+- status: fixed
+- first seen: 2026-12-01
+- fixed: 2026-12-01
+- note: the tween re-called `press` (a one-shot impulse) every frame to keep a key down, so both sides had to know each other's internals; `Keyboard.hold(key)` now owns "this key stays down". Also reported by Cursor Bugbot on PR #1
+
+## key-print-name-collision
+- flag: 14 Non-obvious Code
+- where: `legend()` in `three/kit.ts` vs the desk legend (`Shortcut`) in `keyboard.ts` and `hud.ts`
+- status: fixed
+- first seen: 2026-12-01
+- fixed: 2026-12-01
+- note: one word for two things; the keycap texture is now `keyPrint()`
+
+## brand-ink-repeated
+- flag: 7 Repetition
+- where: `isDarkBrand(p) ? '#FFFFFF' : p.brand.fg` in `keyboard.ts`, `rooms/project.ts`, `rooms/sections.ts`
+- status: fixed
+- first seen: 2026-12-01
+- fixed: 2026-12-01
+- note: `brandInk(p)` in `content/projects.ts`
+
+## room-placement-helper-repeated
+- flag: 7 Repetition
+- where: `at()` in `rooms/project.ts`, `place()` in `rooms/sections.ts`
+- status: fixed
+- first seen: 2026-12-01
+- fixed: 2026-12-01
+- note: one `place()` in `rooms/shared.ts`
+
+## keyboard-color-closure
+- flag: 14 Non-obvious Code
+- where: `KeyState.baseColor` in `three/keyboard.ts`
+- status: fixed
+- first seen: 2026-12-01
+- fixed: 2026-12-01
+- note: a placeholder closure patched after construction; replaced by calling `appearance(key)` where the color is needed
+
+## room-context-comment-leak
+- flag: 10 Implementation Documentation Contaminates Interface
+- where: `RoomContext.onClick` in `three/rooms/shared.ts`
+- status: fixed
+- first seen: 2026-12-01
+- fixed: 2026-12-01
+- note: the interface comment described the hover-lift mechanism of another module
+
+## new-section-touches-many-files
+- flag: complexity: change amplification
+- where: `routes.ts` (Route, paths, `sections`), `rooms/index.ts`, `keyboard.ts` (SECTIONS), `TextLayer.tsx`, a page file in `app/(keyboard)/`
+- status: accepted
+- first seen: 2026-12-01
+- reason: adding a section (rare) needs a route, a room, a key and a page; Next.js file routing forces the page file, and each of the others owns a different decision (URL, 3D room, which key, text version). Adding a project (common) touches one file

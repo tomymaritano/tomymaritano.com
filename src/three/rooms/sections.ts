@@ -1,23 +1,17 @@
 import * as THREE from 'three';
 import { aiWork, experience, profile, skills } from '@/content/profile';
-import { isDarkBrand, projects, PROJECTS_INTRO } from '@/content/projects';
+import { brandInk, projects, PROJECTS_INTRO } from '@/content/projects';
 import { blinkModel } from '../blink';
-import { INK, keycap, legend, LIME, PAPER, text3d, textPlane, type TextPlane } from '../kit';
-import { actionKey, addExits, addFloaters, finishRoom, withMotion, type RoomContext, type RoomView } from './shared';
+import { INK, keycap, keyPrint, LIME, PAPER, text3d, textPlane, type TextPlane } from '../kit';
+import { actionKey, addExits, addFloaters, finishRoom, place, withMotion, type RoomContext, type RoomView } from './shared';
 
 /** The four rooms that are not a single project: about, experience, the projects index and contact. */
 
 const GREY = '#9A9DA6';
 const SOFT = '#B5B7BE';
 
-function place<T extends THREE.Object3D>(room: THREE.Group, o: T, x: number, y: number, z = 0): T {
-  o.position.set(x, y, z);
-  room.add(o);
-  return o;
-}
-
 function eyebrow(text: string, color = '#6C6F78') {
-  return textPlane(text, { width: 6, px: 26, color, weight: 700, letterSpacing: 3 });
+  return textPlane(text, { width: 7, px: 28, color, weight: 700, letterSpacing: 3 });
 }
 
 export function buildAboutRoom(ctx: RoomContext): RoomView {
@@ -34,7 +28,7 @@ export function buildAboutRoom(ctx: RoomContext): RoomView {
   skills.forEach(({ group, items }, i) => {
     const x = -9.5 + (i % 3) * 6.6, y = -11.6 - Math.floor(i / 3) * 3.2;
     place(room, textPlane(group.toUpperCase(), { width: 6, px: 26, color: LIME, weight: 700, letterSpacing: 2 }), x, y);
-    place(room, textPlane(items, { width: 6, px: 28, color: SOFT, lineHeight: 1.45 }), x, y - 0.45);
+    place(room, textPlane(items, { width: 6, px: 32, color: SOFT, lineHeight: 1.45 }), x, y - 0.45);
   });
 
   place(room, text3d('HOW I WORK WITH AI', { size: 1.1, color: PAPER, glow: 0.04 }), -9.5, -23.5);
@@ -65,10 +59,10 @@ export function buildExperienceRoom(ctx: RoomContext): RoomView {
     place(room, text3d(job.role.toUpperCase(), { size: 0.62, color: PAPER, depth: 0.1, glow: 0.03 }), -3.4, y - 0.8);
     let row = y - 1.15;
     const stack = (t: TextPlane, gap: number) => { place(room, t, -3.4, row); row -= t.height + gap; };
-    stack(textPlane(`${job.company}   ·   ${job.meta}`, { width: 13, px: 28, color: LIME, weight: 600 }), 0.15);
-    if (job.path) stack(textPlane(job.path, { width: 13, px: 26, color: '#8A8D96', weight: 600 }), 0.15);
-    stack(textPlane(job.mission, { width: 13, px: 32, color: PAPER, weight: 600, lineHeight: 1.35 }), 0.2);
-    stack(textPlane(job.highlights.map((h) => `—  ${h}`).join('\n'), { width: 13, px: 28, color: '#A5A8B0', lineHeight: 1.5 }), 0);
+    stack(textPlane(`${job.company}   ·   ${job.meta}`, { width: 13, px: 30, color: LIME, weight: 600 }), 0.15);
+    if (job.path) stack(textPlane(job.path, { width: 13, px: 28, color: '#8A8D96', weight: 600 }), 0.15);
+    stack(textPlane(job.mission, { width: 13, px: 34, color: PAPER, weight: 600, lineHeight: 1.35 }), 0.2);
+    stack(textPlane(job.highlights.map((h) => `—  ${h}`).join('\n'), { width: 13, px: 31, color: '#B5B7BE', lineHeight: 1.5 }), 0);
     y = Math.min(y - 4.2, row - 1.6);
   });
   place(room, new THREE.Mesh(new THREE.BoxGeometry(0.05, top - y, 0.05), new THREE.MeshBasicMaterial({ color: '#2A2C33' })), -4.1, (top + y) / 2, -0.05);
@@ -89,7 +83,7 @@ export function buildProjectsRoom(ctx: RoomContext): RoomView {
     const row = Math.floor(i / perRow), col = i % perRow;
     const inRow = Math.min(perRow, projects.length - row * perRow);
     const tile = new THREE.Group();
-    const cap = keycap({ width: 2.4, depth: 2.4, height: 0.8, color: p.brand.color, print: legend({ glyph: p.glyph, corner: p.key, ink: isDarkBrand(p) ? '#FFFFFF' : p.brand.fg, size: 140 }) });
+    const cap = keycap({ width: 2.4, depth: 2.4, height: 0.8, color: p.brand.color, print: keyPrint({ glyph: p.glyph, corner: p.key, ink: brandInk(p), size: 140 }) });
     cap.rotation.x = 1.1;
     tile.add(cap);
     const name = textPlane(p.name, { width: 4.6, px: 44, color: PAPER, weight: 800, family: '"Inter Tight"', align: 'center' });

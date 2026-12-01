@@ -4,7 +4,7 @@ import { createBlink } from './blink';
 import { konamiListener, runCommand } from './commands';
 import { createDesk } from './desk';
 import { createHud } from './hud';
-import { easeInOut, fontsReady, keycap, legend, LIME } from './kit';
+import { easeInOut, fontsReady, keycap, keyPrint, LIME } from './kit';
 import { createKeyboard, type Key, type Keyboard } from './keyboard';
 import { buildRoom, type RoomContext, type RoomView } from './rooms';
 import { createSound } from './sound';
@@ -28,6 +28,8 @@ export interface Experience {
 export interface ExperienceOptions {
   initial: Route;
   onNavigate(route: Route): void;
+  /** Aborting before the scene is built makes `mountExperience` resolve to null without touching the canvas. */
+  signal?: AbortSignal;
 }
 
 interface Tween {
@@ -37,7 +39,6 @@ interface Tween {
   /** Fixed [position, target], or 'follow' to land wherever the resting camera is. */
   to: [THREE.Vector3, THREE.Vector3] | 'follow';
   veil?: [number, number];
-  hold?: Key;
   done?: () => void;
 }
 
@@ -46,8 +47,9 @@ interface Clickable { root: THREE.Object3D; onClick: () => void; key?: Key }
 const isCompact = () => innerWidth < 760 || innerWidth / innerHeight < 0.9;
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-export async function mountExperience(canvas: HTMLCanvasElement, opts: ExperienceOptions): Promise<Experience> {
+export async function mountExperience(canvas: HTMLCanvasElement, opts: ExperienceOptions): Promise<Experience | null> {
   await fontsReady();
+  if (opts.signal?.aborted) return null;
   const stage = createStage(canvas);
   const { scene, camera } = stage;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -68,10 +70,12 @@ export async function mountExperience(canvas: HTMLCanvasElement, opts: Experienc
   }
   function forget(obj: THREE.Object3D) { obj.traverse((o) => clickables.delete(o)); }
 
+  let busy = false, rgb = false, interactive = true;
   let compact = isCompact();
   let keyboard: Keyboard = mountKeyboard();
   function mountKeyboard(): Keyboard {
     const kb = createKeyboard({ compact, theme });
+    kb.setRgb(rgb);
     home.add(kb.group);
     for (const k of kb.keys) onClick(k.cap, () => open(k), k);
     hud.layout({ width: kb.width, depth: kb.depth, compact, shortcuts: kb.shortcuts }, desk.surfaceY);
@@ -96,7 +100,7 @@ export async function mountExperience(canvas: HTMLCanvasElement, opts: Experienc
   }
 
   // A small ESC keycap pinned to the lens, so every room has a way out.
-  const pinned = keycap({ width: 0.28, depth: 0.19, height: 0.07, color: '#1E2027', print: legend({ glyph: 'ESC', ink: LIME, size: 92, width: 1.5 }) });
+  const pinned = keycap({ width: 0.28, depth: 0.19, height: 0.07, color: '#1E2027', print: keyPrint({ glyph: 'ESC', ink: LIME, size: 92, width: 1.5 }) });
   pinned.rotation.x = Math.PI / 2 - 0.35;
   pinned.visible = false;
   camera.add(pinned);
@@ -110,7 +114,6 @@ export async function mountExperience(canvas: HTMLCanvasElement, opts: Experienc
   // ---------------------------------------------------------------- state
   let route: Route = { kind: 'home' };
   let room: RoomView | null = null;
-  let busy = false, rgb = false, interactive = true;
   /** A route requested from outside while a transition was running; applied when it lands. */
   let pending: { route: Route; report: boolean } | null = null;
   let scroll = 0, scrollTarget = 0, mx = 0, my = 0, time = reduceMotion ? 99 : 0;
@@ -189,13 +192,15 @@ export async function mountExperience(canvas: HTMLCanvasElement, opts: Experienc
       const k = key.cap.getWorldPosition(new THREE.Vector3());
       const above: [THREE.Vector3, THREE.Vector3] = [k.clone().add(v3(0, 3.2, 1.6)), k.clone()];
       blink.hop(5.5);
-      tween = { t: 0, duration: 0.75, from: [camera.position.clone(), look.clone()], to: above, hold: key, done: () => {
-        tween = { t: 0, duration: 0.45, from: above, to: [k.clone().add(v3(0, 0.3, 0.02)), k.clone().add(v3(0, -2, 0))], veil: [0, 1], hold: key, done: arrive };
+      keyboard.hold(key);
+      tween = { t: 0, duration: 0.75, from: [camera.position.clone(), look.clone()], to: above, done: () => {
+        tween = { t: 0, duration: 0.45, from: above, to: [k.clone().add(v3(0, 0.3, 0.02)), k.clone().add(v3(0, -2, 0))], veil: [0, 1], done: arrive };
       } };
     } else {
       tween = { t: 0, duration: 0.4, from: [camera.position.clone(), look.clone()], to: [look.clone().add(v3(0, 0, 2)), look.clone()], veil: [0, 1], done: arrive };
     }
     function arrive() {
+      keyboard.hold(null);
       showRoom(next, view);
       const p = new THREE.Vector3(), t = new THREE.Vector3();
       roomCamera(p, t);
@@ -246,6 +251,9 @@ export async function mountExperience(canvas: HTMLCanvasElement, opts: Experienc
   }
 
   let lastHint = 0, touchY: number | null = null, down: Clickable | null = null;
+  /** Where the pointer went down; a press that travels further than this is a drag, not a click. */
+  const downAt = new THREE.Vector2();
+  const DRAG_PX = 8;
   function onPointerMove(e: PointerEvent) {
     if (!interactive) return;
     mx = (e.clientX / innerWidth) * 2 - 1;
@@ -262,16 +270,17 @@ export async function mountExperience(canvas: HTMLCanvasElement, opts: Experienc
   function onPointerDown(e: PointerEvent) {
     if (!interactive) return;
     if (e.pointerType === 'touch') touchY = e.clientY;
+    downAt.set(e.clientX, e.clientY);
     down = pick(e);
     if (down?.key) { keyboard.press(down.key); sound.press(down.key.heavy); }
   }
-  function onPointerUp() {
+  function onPointerUp(e: PointerEvent) {
     touchY = null;
     const target = down;
     down = null;
     if (!target) return;
     if (target.key) { keyboard.release(target.key); sound.release(); }
-    target.onClick();
+    if (downAt.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) <= DRAG_PX) target.onClick();
   }
   function onWheel(e: WheelEvent) { if (interactive && room) scrollTarget += e.deltaY * 0.012; }
 
@@ -351,11 +360,9 @@ export async function mountExperience(canvas: HTMLCanvasElement, opts: Experienc
       camera.position.lerpVectors(tween.from[0], toP, e);
       look.lerpVectors(tween.from[1], toT, e);
       if (tween.veil) veil.material.opacity = tween.veil[0] + (tween.veil[1] - tween.veil[0]) * e;
-      if (tween.hold) keyboard.press(tween.hold);
       if (tween.t >= 1) {
         const finished = tween;
         tween = null;
-        if (finished.hold) keyboard.release(finished.hold);
         finished.done?.();
       }
     } else {
