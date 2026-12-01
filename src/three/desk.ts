@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { canvasTexture, LIME } from './kit';
 import type { Theme } from './themes';
 
-/** The props around the keyboard: wooden desk, a lamp with a warm spot, a mug. */
+/** The props around the keyboard: a wooden desk under a warm, off-screen lamp, and a mug. */
 export interface Desk {
   group: THREE.Group;
   /** Height of the desk surface; everything stands on it. */
   surfaceY: number;
   setTheme(theme: Theme): void;
-  /** On narrow screens the lamp and mug would crowd the macropad. */
+  /** On narrow screens the mug would crowd the macropad. */
   setCompact(compact: boolean): void;
 }
 
@@ -37,28 +37,6 @@ function woodTexture(base: string) {
   return t;
 }
 
-function buildLamp() {
-  const lamp = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({ color: '#1C1D22', roughness: 0.3, metalness: 0.8 });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.1, 0.2, 40), metal);
-  base.position.y = 0.1;
-  const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 5, 12), metal);
-  arm1.position.set(0.6, 2.5, 0);
-  arm1.rotation.z = -0.25;
-  const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4, 12), metal);
-  arm2.position.set(2.6, 5, 0.4);
-  arm2.rotation.z = -1.25;
-  const head = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.3, 40, 1, true), new THREE.MeshStandardMaterial({ color: '#1C1D22', roughness: 0.3, metalness: 0.8, side: THREE.DoubleSide }));
-  head.position.set(4.4, 4.6, 0.6);
-  head.rotation.z = 0.6;
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 12), new THREE.MeshBasicMaterial({ color: '#FFE7B8', toneMapped: false }));
-  bulb.position.set(4.6, 4.2, 0.6);
-  for (const m of [base, arm1, arm2, head]) m.castShadow = true;
-  lamp.add(base, arm1, arm2, head, bulb);
-  lamp.position.set(-14.2, SURFACE_Y, -6.5);
-  return lamp;
-}
-
 function buildMug() {
   const mug = new THREE.Group();
   const ceramic = new THREE.MeshStandardMaterial({ color: '#1E2027', roughness: 0.25 });
@@ -84,7 +62,6 @@ export function createDesk(theme: Theme): Desk {
   top.position.y = SURFACE_Y;
   top.receiveShadow = true;
 
-  const lamp = buildLamp();
   const spot = new THREE.SpotLight('#FFD39A', theme.lamp, 34, 0.62, 0.55, 1.6);
   spot.position.set(-9.6, 3.9, -5.9);
   spot.target.position.set(-1.5, 0, 0.5);
@@ -92,7 +69,7 @@ export function createDesk(theme: Theme): Desk {
   spot.shadow.mapSize.set(1024, 1024);
   spot.shadow.bias = -0.0006;
   const mug = buildMug();
-  group.add(top, lamp, spot, spot.target, mug);
+  group.add(top, spot, spot.target, mug);
 
   return {
     group,
@@ -105,7 +82,7 @@ export function createDesk(theme: Theme): Desk {
       spot.intensity = t.lamp;
     },
     setCompact(compact) {
-      lamp.visible = mug.visible = !compact;
+      mug.visible = !compact;
     },
   };
 }

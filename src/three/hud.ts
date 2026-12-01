@@ -55,7 +55,8 @@ export function createHud(initial: Theme): Hud {
   stripCanvas.height = 96;
   const stripTex = canvasTexture(stripCanvas);
   const strip = new THREE.Mesh(new THREE.PlaneGeometry(16, 0.5), new THREE.MeshBasicMaterial({ map: stripTex, transparent: true, toneMapped: false, depthWrite: false }));
-  strip.rotation.x = -Math.PI / 2;
+  // Tilted up toward the camera; lying flat, perspective squashed it unreadable.
+  strip.rotation.x = -Math.PI / 2 + 0.6;
   group.add(strip);
 
   const prompt = { open: false, text: '' };
@@ -71,7 +72,7 @@ export function createHud(initial: Theme): Hud {
     const g = stripCanvas.getContext('2d')!;
     g.clearRect(0, 0, 3072, 96);
     g.textBaseline = 'middle';
-    g.font = '600 40px Inter, sans-serif';
+    g.font = '600 44px Inter, sans-serif';
     g.textAlign = 'right';
     g.fillStyle = theme.ink;
     g.fillText(`${clock()}  ${profile.timezone.label} · ${profile.country.toUpperCase()}`, 3068, 48);
@@ -96,7 +97,9 @@ export function createHud(initial: Theme): Hud {
     prompt,
     setTheme(t) {
       theme = t;
-      for (const m of [l1.material, l2.material]) { m.color.set(t.title); m.emissive.set(t.title); m.emissiveIntensity = t.title === '#16171C' ? 0 : 0.04; }
+      for (const m of [l1.material, l2.material]) { m.color.set(t.title); m.emissive.set(t.title); }
+      l3.material.color.set(t.accent);
+      l3.material.emissive.set(t.accent);
       buildIntro();
       drawStrip(performance.now());
     },
@@ -109,12 +112,12 @@ export function createHud(initial: Theme): Hud {
         title.scale.setScalar(0.42);
         title.position.set(-2.75, 0.2, -half - 1.4);
         strip.scale.setScalar(0.4);
-        strip.position.set(0, surfaceY + 0.01, half + 0.95);
+        strip.position.set(0, surfaceY + 0.2, half + 0.95);
       } else {
         title.scale.setScalar(1);
         title.position.set(-7.6, 0.2, -4.2);
         strip.scale.setScalar(1);
-        strip.position.set(0, surfaceY + 0.01, 3.9);
+        strip.position.set(0, surfaceY + 0.2, 3.9);
       }
       drawStrip(performance.now());
     },

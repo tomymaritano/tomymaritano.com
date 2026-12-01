@@ -174,6 +174,11 @@ export function isDarkBrand(p: Project): boolean {
 }
 
 /** One line shown above every list of projects. */
+/** Text and glyph color that reads on the project's accent and background. */
+export function brandInk(p: Project): string {
+  return isDarkBrand(p) ? '#FFFFFF' : p.brand.fg;
+}
+
 export const PROJECTS_INTRO = 'Each one wears its own brand. Pick one to step inside.';
 
 export const STAR_STEPS = ['situation', 'task', 'action', 'result'] as const;

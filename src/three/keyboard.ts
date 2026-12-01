@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { projects, projectByKey, isDarkBrand } from '@/content/projects';
+import { brandInk, projectByKey, projects } from '@/content/projects';
 import { sameRoute, type Room } from '@/routes';
-import { easeOutBack, keycap, legend, LIME, INK, PAPER, setKeycapLook, clamp01, type Keycap } from './kit';
+import { easeOutBack, keycap, keyPrint, LIME, INK, PAPER, setKeycapLook, clamp01, type Keycap } from './kit';
 import type { Theme } from './themes';
 
 /**
@@ -36,8 +36,11 @@ export interface Keyboard {
   shortcuts: readonly Shortcut[];
   byCode(code: string): Key | undefined;
   keyFor(route: Room): Key | undefined;
+  /** Key goes down: a springy press that nudges its neighbors. */
   press(key: Key): void;
   release(key: Key): void;
+  /** Keeps one key down regardless of press/release (the key the camera is diving into); null lets go. */
+  hold(key: Key | null): void;
   setTheme(theme: Theme): void;
   setRgb(on: boolean): void;
   update(dt: number, time: number, hovered: Key | null, reduceMotion: boolean): void;
@@ -76,7 +79,7 @@ const SECTIONS: Record<string, Section> = {
   CapsLock: { route: { kind: 'projects' }, label: 'PROJECTS', padLabel: 'WORK', color: PAPER, ink: INK, hint: 'Everything he built, in one room.', legend: { key: 'CAPS', label: 'projects' } },
 };
 
-interface KeyState extends Key { slot: Slot; row: number; y: number; v: number; lift: number; pressed: boolean; delay: number; baseColor: () => string }
+interface KeyState extends Key { slot: Slot; row: number; y: number; v: number; lift: number; pressed: boolean; delay: number }
 
 export function createKeyboard(opts: { compact: boolean; theme: Theme }): Keyboard {
   const { compact } = opts;
@@ -88,19 +91,19 @@ export function createKeyboard(opts: { compact: boolean; theme: Theme }): Keyboa
   const depth = rows.length * unit;
 
   const group = new THREE.Group();
-  const kase = new THREE.Mesh(new RoundedBoxGeometry(width + 0.9, 0.7, depth + 0.9, 6, 0.25), new THREE.MeshStandardMaterial({ color: theme.case, roughness: 0.4, metalness: 0.55 }));
-  kase.position.y = -0.28;
-  kase.castShadow = kase.receiveShadow = true;
+  const shell = new THREE.Mesh(new RoundedBoxGeometry(width + 0.9, 0.7, depth + 0.9, 6, 0.25), new THREE.MeshStandardMaterial({ color: theme.case, roughness: 0.4, metalness: 0.55 }));
+  shell.position.y = -0.28;
+  shell.castShadow = shell.receiveShadow = true;
   const plate = new THREE.Mesh(new RoundedBoxGeometry(width + 0.2, 0.1, depth + 0.2, 3, 0.05), new THREE.MeshStandardMaterial({ color: '#0B0C10', roughness: 0.9 }));
   plate.position.y = 0.08;
-  group.add(kase, plate);
+  group.add(shell, plate);
 
-  function look(k: KeyState): { color: string; print: THREE.Texture | null } {
+  /** Color and print of a key under the current theme. */
+  function appearance(k: KeyState): { color: string; print: THREE.Texture | null } {
     const [code, text, w] = k.slot;
     const project = code.startsWith('Key') ? projectByKey(code.slice(3)) : undefined;
     if (project) {
-      const ink = isDarkBrand(project) ? '#FFFFFF' : project.brand.fg;
-      return { color: project.brand.color, print: legend({ glyph: project.glyph, sub: project.short, corner: project.key, ink }) };
+      return { color: project.brand.color, print: keyPrint({ glyph: project.glyph, sub: project.short, corner: project.key, ink: brandInk(project) }) };
     }
     const section = SECTIONS[code];
     if (section) {
@@ -108,11 +111,11 @@ export function createKeyboard(opts: { compact: boolean; theme: Theme }): Keyboa
       const wide = code === 'Space' && !compact;
       return {
         color: section.color || theme.mod,
-        print: legend({ glyph: label, ink: section.color ? section.ink : LIME, size: wide ? 74 : label.length > 3 ? 52 : 70, width: wide ? 5.6 : Math.max(1, w * 0.9) }),
+        print: keyPrint({ glyph: label, ink: section.color ? section.ink : LIME, size: wide ? 74 : label.length > 3 ? 52 : 70, width: wide ? 5.6 : Math.max(1, w * 0.9) }),
       };
     }
-    if (code === 'Escape') return { color: theme.mod, print: legend({ glyph: 'ESC', ink: theme.modInk, size: 70 }) };
-    return { color: w > 1 ? theme.keyWide : theme.key, print: text ? legend({ text, ink: theme.ink, width: Math.max(1, w * 0.9) }) : null };
+    if (code === 'Escape') return { color: theme.mod, print: keyPrint({ glyph: 'ESC', ink: theme.modInk, size: 70 }) };
+    return { color: w > 1 ? theme.keyWide : theme.key, print: text ? keyPrint({ text, ink: theme.ink, width: Math.max(1, w * 0.9) }) : null };
   }
 
   const keys: KeyState[] = [];
@@ -132,11 +135,9 @@ export function createKeyboard(opts: { compact: boolean; theme: Theme }): Keyboa
         cap: keycap({ width: w * unit - 0.1, depth: unit - 0.1, height: compact ? 0.7 : 0.5, color: '#000' }),
         y: 0, v: 0, lift: 0, pressed: false,
         delay: Math.hypot(cx, z) * 0.045 + r * 0.02,
-        baseColor: () => '',
       };
-      const l = look(k);
-      setKeycapLook(k.cap, l.color, l.print);
-      k.baseColor = () => look(k).color;
+      const a = appearance(k);
+      setKeycapLook(k.cap, a.color, a.print);
       k.cap.position.set(cx, 0.4, z);
       k.cap.rotation.x = compact ? 0 : ROW_TILT[r];
       group.add(k.cap);
@@ -148,6 +149,7 @@ export function createKeyboard(opts: { compact: boolean; theme: Theme }): Keyboa
   const state = (k: Key) => k as KeyState;
   const projectCodes = projects.map((p) => `Key${p.key}`);
   const tmp = new THREE.Color();
+  let held: KeyState | null = null;
 
   return {
     group, keys, width, depth,
@@ -166,25 +168,29 @@ export function createKeyboard(opts: { compact: boolean; theme: Theme }): Keyboa
     release(key) {
       state(key).pressed = false;
     },
+    hold(key) {
+      held = key ? state(key) : null;
+    },
     setTheme(t) {
       theme = t;
-      (kase.material as THREE.MeshStandardMaterial).color.set(t.case);
-      for (const k of keys) { const l = look(k); setKeycapLook(k.cap, l.color, l.print); }
+      (shell.material as THREE.MeshStandardMaterial).color.set(t.case);
+      for (const k of keys) { const a = appearance(k); setKeycapLook(k.cap, a.color, a.print); }
     },
     setRgb(on) {
       rgb = on;
-      if (!on) for (const k of keys) k.cap.userData.body.material.emissive.set(k.baseColor());
+      if (!on) for (const k of keys) k.cap.userData.body.material.emissive.set(appearance(k).color);
     },
     update(dt, time, hovered, reduceMotion) {
       for (const k of keys) {
         k.lift += ((hovered === k ? 1 : 0) - k.lift) * Math.min(1, dt * 14);
-        const target = k.lift * 0.14 - (k.pressed ? 0.26 : 0);
+        const down = k.pressed || k === held;
+        const target = k.lift * 0.14 - (down ? 0.26 : 0);
         k.v += ((target - k.y) * 520 - k.v * 24) * dt;
         k.y += k.v * dt;
         const drop = reduceMotion ? 0 : (1 - easeOutBack(clamp01((time - k.delay) / 0.7))) * 7;
         k.cap.position.y = 0.4 + drop + k.y;
         const mat = k.cap.userData.body.material;
-        let glow = (k.route ? 0.12 : 0.04) * k.lift + (k.pressed ? 0.18 : 0);
+        let glow = (k.route ? 0.12 : 0.04) * k.lift + (down ? 0.18 : 0);
         if (rgb && !k.route) {
           tmp.setHSL((((k.x * 0.04 + k.z * 0.03 - time * 0.35) % 1) + 1) % 1, 0.9, 0.5);
           mat.emissive.copy(tmp);

@@ -32,22 +32,27 @@ export function KeyboardSite({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!canvas.current || !webglAvailable()) { setMode('text'); return; }
-    let cancelled = false;
+    const abort = new AbortController();
     import('@/three/experience')
       .then(({ mountExperience }) => mountExperience(canvas.current!, {
         initial: fromPath(location.pathname) ?? { kind: 'home' },
         onNavigate: (route) => router.push(toPath(route), { scroll: false }),
+        signal: abort.signal,
       }))
       .then((exp) => {
-        if (cancelled) { exp.dispose(); return; }
+        if (!exp) return;
+        if (abort.signal.aborted) { exp.dispose(); return; }
         experience.current = exp;
+        // The URL may have changed while the scene was booting.
+        const now = fromPath(location.pathname);
+        if (now) exp.go(now);
         setMode('ready');
       })
       .catch((err) => {
         console.error('3D keyboard failed to start; showing the text version.', err);
         setMode('text');
       });
-    return () => { cancelled = true; experience.current?.dispose(); experience.current = null; };
+    return () => { abort.abort(); experience.current?.dispose(); experience.current = null; };
     // The scene is created once; route changes go through `go` below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
